@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --red: #e31e24;
+  --navy: #0f3a5a;
+  --bg: #f5f7fa;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: #1b2a35;
+  font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid var(--red);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 1rem;
+  top: -4rem;
+  background: white;
+  padding: 0.5rem 0.75rem;
+  z-index: 50;
+}
+
+.skip-link:focus {
+  top: 1rem;
+}

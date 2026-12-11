@@ -1,0 +1,43 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { Button, Field, Notice, control } from "@/components/ui";
+import { api } from "@/lib/api";
+
+export default function ForgotPasswordPage() {
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    setPending(true);
+    setError("");
+    setMessage("");
+    try {
+      const result = await api("/api/auth/forgot", { method: "POST", body: { email } });
+      setMessage(result.message);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <main id="content" className="mx-auto grid min-h-screen max-w-md content-center gap-4 p-6">
+      <form className="grid gap-4 rounded-2xl bg-white p-6 shadow-sm" onSubmit={submit}>
+        <h1 className="text-2xl font-bold text-[#0F3A5A]">Reset password</h1>
+        <Notice>{error}</Notice>
+        <Notice tone="success">{message}</Notice>
+        <Field id="email" label="Email">
+          <input id="email" className={control} type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
+        </Field>
+        <Button type="submit" disabled={pending}>{pending ? "Sending…" : "Send reset link"}</Button>
+        <Link className="text-sm font-semibold text-[#0F3A5A]" href="/login">Back to sign in</Link>
+      </form>
+    </main>
+  );
+}
