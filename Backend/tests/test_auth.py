@@ -33,6 +33,75 @@ def test_smtp_without_a_password_stays_on_the_local_mailbox():
     assert _smtp_ready(Configured())
 
 
+def test_port_465_uses_implicit_tls_over_ipv4(monkeypatch):
+    import socket
+
+    from app.mailbox import _ipv4_endpoint, _smtp
+
+    def fake_lookup(host, port, family, socktype):
+        assert family == socket.AF_INET
+        assert socktype == socket.SOCK_STREAM
+        return [(family, socktype, 6, "", ("1.2.3.4", port))]
+
+    monkeypatch.setattr("app.mailbox.socket.getaddrinfo", fake_lookup)
+    assert _ipv4_endpoint("smtp.gmail.com", 465) == ("1.2.3.4", 465)
+
+    opened = {}
+
+    class FakeClient:
+        def __init__(self, host, port, timeout):
+            opened["host"] = host
+            opened["port"] = port
+            opened["timeout"] = timeout
+            opened["kind"] = self.kind
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def login(self, username, password):
+            opened["login"] = (username, password)
+
+        def send_message(self, message):
+            opened["from"] = message["From"]
+
+        def starttls(self):
+            opened["starttls"] = True
+
+    class FakeSSL(FakeClient):
+        kind = "ssl"
+
+    class FakePlain(FakeClient):
+        kind = "plain"
+
+    monkeypatch.setattr("app.mailbox._SMTP4_SSL", FakeSSL)
+    monkeypatch.setattr("app.mailbox._SMTP4", FakePlain)
+    settings = type(
+        "Settings",
+        (),
+        {
+            "smtp_host": "smtp.gmail.com",
+            "smtp_port": 465,
+            "smtp_tls": True,
+            "smtp_username": "person@example.com",
+            "smtp_password": "secret",
+            "smtp_from": "person@example.com",
+        },
+    )()
+    _smtp(settings, "to@example.com", "Hello", "body")
+    assert opened["kind"] == "ssl"
+    assert opened["port"] == 465
+    assert opened["login"] == ("person@example.com", "secret")
+    assert "starttls" not in opened
+
+    settings.smtp_port = 587
+    _smtp(settings, "to@example.com", "Hello", "body")
+    assert opened["kind"] == "plain"
+    assert opened["starttls"] is True
+
+
 def _csrf(api):
     issued = api("GET", "/api/auth/csrf")
     assert issued.status_code == 200, issued.text
